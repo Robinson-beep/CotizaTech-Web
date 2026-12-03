@@ -26,7 +26,6 @@ let carrito = new Map();
 let modalEquipoBS = null;
 let modalHistorialBS = null;
 
-// Inicializar datos semilla si es la primera visita
 function inicializarStorage() {
     if (!localStorage.getItem(STORAGE_KEYS.EQUIPOS)) {
         localStorage.setItem(STORAGE_KEYS.EQUIPOS, JSON.stringify(EQUIPOS_INICIALES));
@@ -67,32 +66,10 @@ function obtenerFechaActual() {
     return `${ahora.getFullYear()}-${pad(ahora.getMonth() + 1)}-${pad(ahora.getDate())} ${pad(ahora.getHours())}:${pad(ahora.getMinutes())}:${pad(ahora.getSeconds())}`;
 }
 
-// =========================================================================
-// AUTENTICACIÓN (index.html y dashboard.html)
-// =========================================================================
 document.addEventListener('DOMContentLoaded', () => {
     inicializarStorage();
 
-    // Si estamos en index.html (Login)
-    const formLogin = document.getElementById('formLogin');
-    if (formLogin) {
-        formLogin.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const email = document.getElementById('email')?.value.trim();
-            const password = document.getElementById('password')?.value.trim();
-            if (!email || !password) {
-                alert('Ingrese correo y contraseña.');
-                return;
-            }
-            localStorage.setItem(STORAGE_KEYS.AUTH, email);
-            window.location.href = 'dashboard.html';
-        });
-        return;
-    }
-
-    // Si estamos en dashboard.html
-    const tablaEquipos = document.getElementById('tablaEquipos');
-    if (tablaEquipos) {
+    if (document.getElementById('tablaEquipos')) {
         const elModalEq = document.getElementById('modalEquipo');
         const elModalHist = document.getElementById('modalHistorial');
         if (elModalEq && window.bootstrap) modalEquipoBS = new bootstrap.Modal(elModalEq);
@@ -100,11 +77,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         cargarEquipos();
         renderizarCarrito();
-
-        const formEquipo = document.getElementById('formEquipo');
-        if (formEquipo) {
-            formEquipo.addEventListener('submit', guardarEquipo);
-        }
     }
 });
 
@@ -142,7 +114,7 @@ function renderizarTabla(arrayEquipos) {
                 </td>
                 <td class="text-success fw-bold">$${Number(eq.precio_unitario).toFixed(2)}</td>
                 <td>${Number(eq.stock)} unid.</td>
-                <td class="text-end">
+                <td class="text-center">
                     <button class="btn btn-sm btn-success me-1" title="Agregar al carrito" ${sinStock ? 'disabled' : ''} onclick="agregarAlCarrito(${eq.id})">
                         <i class="bi bi-cart-plus"></i>
                     </button>
@@ -172,10 +144,8 @@ function filtrarTabla() {
 function abrirModal() {
     const form = document.getElementById('formEquipo');
     if (form) form.reset();
-    const inputId = document.getElementById('equipoId');
-    if (inputId) inputId.value = '';
-    const titulo = document.getElementById('modalTitulo');
-    if (titulo) titulo.textContent = 'Nuevo Equipo';
+    document.getElementById('eq_id').value = '';
+    document.getElementById('tituloModal').textContent = 'Registrar Nuevo Equipo';
     if (modalEquipoBS) modalEquipoBS.show();
 }
 
@@ -183,28 +153,33 @@ function editarEquipo(id) {
     const eq = inventarioGlobal.find(item => Number(item.id) === Number(id));
     if (!eq) return;
 
-    document.getElementById('equipoId').value = eq.id;
-    document.getElementById('sku').value = eq.sku;
-    document.getElementById('categoria').value = eq.categoria;
-    document.getElementById('marca').value = eq.marca;
-    document.getElementById('modelo').value = eq.modelo;
-    document.getElementById('precio').value = eq.precio_unitario;
-    document.getElementById('stock').value = eq.stock;
+    document.getElementById('eq_id').value = eq.id;
+    document.getElementById('eq_sku').value = eq.sku;
+    document.getElementById('eq_categoria').value = eq.categoria;
+    document.getElementById('eq_marca').value = eq.marca;
+    document.getElementById('eq_modelo').value = eq.modelo;
+    document.getElementById('eq_precio').value = eq.precio_unitario;
+    document.getElementById('eq_stock').value = eq.stock;
 
-    const titulo = document.getElementById('modalTitulo');
-    if (titulo) titulo.textContent = 'Editar Equipo';
+    document.getElementById('tituloModal').textContent = 'Editar Equipo';
     if (modalEquipoBS) modalEquipoBS.show();
 }
 
 function guardarEquipo(e) {
-    e.preventDefault();
-    const id = document.getElementById('equipoId').value;
-    const sku = document.getElementById('sku').value.trim();
-    const categoria = document.getElementById('categoria').value.trim();
-    const marca = document.getElementById('marca').value.trim();
-    const modelo = document.getElementById('modelo').value.trim();
-    const precio_unitario = parseFloat(document.getElementById('precio').value);
-    const stock = parseInt(document.getElementById('stock').value, 10);
+    if (e) e.preventDefault();
+
+    const id = document.getElementById('eq_id').value;
+    const sku = document.getElementById('eq_sku').value.trim();
+    const categoria = document.getElementById('eq_categoria').value;
+    const marca = document.getElementById('eq_marca').value.trim();
+    const modelo = document.getElementById('eq_modelo').value.trim();
+    const precio_unitario = parseFloat(document.getElementById('eq_precio').value);
+    const stock = parseInt(document.getElementById('eq_stock').value, 10);
+
+    if (!sku || !categoria || !marca || !modelo || isNaN(precio_unitario) || isNaN(stock)) {
+        alert('Complete todos los campos del equipo correctamente.');
+        return;
+    }
 
     let lista = obtenerEquiposStorage();
 
@@ -278,13 +253,17 @@ function quitarDelCarrito(id) {
 function renderizarCarrito() {
     const cuerpo = document.getElementById('tablaCarrito');
     const totalEl = document.getElementById('totalCarrito');
+    const btnFacturar = document.getElementById('btnFacturar');
     if (!cuerpo) return;
 
     if (carrito.size === 0) {
         cuerpo.innerHTML = '<tr><td colspan="6" class="text-center text-muted">El carrito está vacío.</td></tr>';
         if (totalEl) totalEl.textContent = '$0.00';
+        if (btnFacturar) btnFacturar.disabled = true;
         return;
     }
+
+    if (btnFacturar) btnFacturar.disabled = false;
 
     let total = 0;
     let html = '';
@@ -323,7 +302,7 @@ function generarFactura() {
         return;
     }
 
-    const inputCliente = document.getElementById('nombreCliente');
+    const inputCliente = document.getElementById('clienteCarrito');
     const cliente = (inputCliente && inputCliente.value.trim() !== '') ? inputCliente.value.trim() : 'Consumidor Final';
 
     let equipos = obtenerEquiposStorage();
@@ -363,19 +342,19 @@ function generarFactura() {
     guardarCotizacionesStorage(cotizaciones);
 
     carrito.clear();
+    if (inputCliente) inputCliente.value = '';
     cargarEquipos();
     renderizarCarrito();
 
-    const alerta = document.getElementById('alertaFactura');
-    if (alerta) {
-        alerta.classList.remove('d-none');
-        alerta.innerHTML = `
-            <div class="alert alert-success mt-3 mb-0">
+    const mensaje = document.getElementById('mensajeCarrito');
+    if (mensaje) {
+        mensaje.innerHTML = `
+            <div class="alert alert-success mb-0">
                 <div class="fw-bold mb-2">Compra registrada.</div>
-                <button class="btn btn-sm btn-outline-danger me-2" onclick="descargarFacturaPDF(${nuevoId})">
+                <button type="button" class="btn btn-sm btn-outline-danger me-2" onclick="descargarFacturaPDF(${nuevoId})">
                     <i class="bi bi-file-earmark-pdf me-1"></i>Descargar factura PDF #${nuevoId}
                 </button>
-                <button class="btn btn-sm btn-outline-success" onclick="descargarFacturaExcel(${nuevoId})">
+                <button type="button" class="btn btn-sm btn-outline-success" onclick="descargarFacturaExcel(${nuevoId})">
                     <i class="bi bi-file-earmark-excel me-1"></i>Descargar factura Excel #${nuevoId}
                 </button>
             </div>
@@ -384,9 +363,9 @@ function generarFactura() {
 }
 
 // =========================================================================
-// HISTORIAL Y EXPORTACIÓN DE REPORTES (PDF IMPRIMIBLE Y CSV/EXCEL)
+// HISTORIAL Y EXPORTACIÓN DE REPORTES
 // =========================================================================
-function abrirHistorial() {
+function verHistorial() {
     const cotizaciones = obtenerCotizacionesStorage();
     const tbody = document.getElementById('tablaHistorial');
     if (tbody) {
@@ -399,11 +378,11 @@ function abrirHistorial() {
                     <td>${escaparHTML(c.nombre_cliente)}</td>
                     <td>${escaparHTML(c.fecha)}</td>
                     <td class="fw-bold">$${Number(c.total).toFixed(2)}</td>
-                    <td>
-                        <button class="btn btn-sm btn-outline-danger me-1" onclick="descargarFacturaPDF(${c.id})" title="Factura PDF">
+                    <td class="text-center">
+                        <button type="button" class="btn btn-sm btn-outline-danger me-1" onclick="descargarFacturaPDF(${c.id})" title="Factura PDF">
                             <i class="bi bi-file-earmark-pdf"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-success" onclick="descargarFacturaExcel(${c.id})" title="Factura Excel">
+                        <button type="button" class="btn btn-sm btn-outline-success" onclick="descargarFacturaExcel(${c.id})" title="Factura Excel">
                             <i class="bi bi-file-earmark-excel"></i>
                         </button>
                     </td>
